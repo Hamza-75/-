@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.hamza.dreamtracker'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.hamza.dreamtracker"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Bundle the repo's web files into the APK's /assets folder.
+    sourceSets {
+        main {
+            assets.srcDirs += [ "$rootDir/../build-assets" ]
+        }
+    }
+}
+
+// Copy index.html, app.js, styles.css, manifest.webmanifest, sw.js from the
+// repo root into build-assets/ so they get packaged as Android assets.
+tasks.register('copyWebAssets', Copy) {
+    from("$rootDir/../") {
+        include 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'sw.js'
+    }
+    into "$rootDir/../build-assets"
+}
+
+preBuild.dependsOn('copyWebAssets')
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

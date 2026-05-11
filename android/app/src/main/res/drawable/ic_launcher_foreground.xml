@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized flame icon to match the 'fire' theme -->
+    <path
+        android:fillColor="#FF6B35"
+        android:pathData="M54,28
+            C54,38 62,40 64,50
+            C66,58 62,65 58,67
+            C62,62 60,55 55,55
+            C51,55 49,59 51,64
+            C48,62 43,58 43,50
+            C43,42 48,40 50,33
+            C51,30 52,28 54,28 Z" />
+    <path
+        android:fillColor="#FFA149"
+        android:pathData="M54,40
+            C54,46 59,48 60,55
+            C61,60 58,64 55,65
+            C57,62 55,58 52,58
+            C49,58 48,61 50,64
+            C47,62 46,58 46,53
+            C46,47 50,45 51,40
+            C52,38 53,38 54,40 Z" />
+</vector>
