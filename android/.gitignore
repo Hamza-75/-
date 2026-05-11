@@ -2,7 +2,9 @@
 .gradle/
 build/
 app/build/
-build-assets/
+
+# Web assets copied in at build time
+app/src/main/assets/
 
 # Android Studio / IntelliJ
 .idea/
