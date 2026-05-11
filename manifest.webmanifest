@@ -1,0 +1,19 @@
+{
+  "name": "Dream Tracker — Chase Your Dream",
+  "short_name": "DreamTracker",
+  "description": "Stop being lazy. Track your ONE thing, habits, skill practice, journal, and streaks. Offline-first.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230b0f17'/%3E%3Ctext x='50%25' y='56%25' font-size='320' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="description" content="Dream Tracker - Stop being lazy. Chase your dream daily." />
+  <title>Dream Tracker — Chase Your Dream</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Sidebar / Top Nav -->
+    <nav class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <span class="brand-icon">🔥</span>
+        <span class="brand-text">Dream<span>Tracker</span></span>
+      </div>
+      <ul class="nav-list">
+        <li><button class="nav-btn active" data-tab="today"><span>🎯</span> Today</button></li>
+        <li><button class="nav-btn" data-tab="dream"><span>🌟</span> Dream</button></li>
+        <li><button class="nav-btn" data-tab="habits"><span>🧱</span> Habits</button></li>
+        <li><button class="nav-btn" data-tab="skill"><span>🧠</span> Skill</button></li>
+        <li><button class="nav-btn" data-tab="journal"><span>📓</span> Journal</button></li>
+        <li><button class="nav-btn" data-tab="detox"><span>🧘</span> Detox</button></li>
+        <li><button class="nav-btn" data-tab="review"><span>📅</span> Review</button></li>
+        <li><button class="nav-btn" data-tab="stats"><span>📊</span> Stats</button></li>
+        <li><button class="nav-btn" data-tab="settings"><span>⚙️</span> Settings</button></li>
+      </ul>
+      <div class="sidebar-footer">
+        <div class="streak-badge" title="Current streak">
+          <span class="streak-flame">🔥</span>
+          <span class="streak-num" id="sidebar-streak">0</span>
+          <span class="streak-label">day streak</span>
+        </div>
+      </div>
+    </nav>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Today</h1>
+          <p class="subtitle" id="page-subtitle">One focused day. One step closer.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="theme-toggle" title="Toggle theme">🌙</button>
+          <button class="icon-btn" id="install-btn" title="Install app" hidden>⬇️</button>
+        </div>
+      </header>
+
+      <!-- TODAY TAB -->
+      <section class="tab active" id="tab-today">
+        <div class="grid">
+          <div class="card highlight">
+            <div class="card-head">
+              <h2>🎯 Today's ONE Thing</h2>
+              <span class="chip" id="today-date"></span>
+            </div>
+            <p class="muted">The single most important action that moves your dream forward.</p>
+            <div class="onething-row">
+              <input type="text" id="onething-input" placeholder="e.g. Ship landing page draft" maxlength="140" />
+              <button class="btn primary" id="onething-save">Save</button>
+            </div>
+            <label class="check-big">
+              <input type="checkbox" id="onething-done" />
+              <span>Mark complete</span>
+            </label>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>🔥 Streak</h2>
+            </div>
+            <div class="streak-big">
+              <div class="streak-count" id="streak-count">0</div>
+              <div class="muted">No zero days. Ever.</div>
+            </div>
+            <div class="streak-stats">
+              <div><strong id="streak-longest">0</strong><small>Longest</small></div>
+              <div><strong id="streak-total">0</strong><small>Total days</small></div>
+              <div><strong id="streak-rate">0%</strong><small>30d rate</small></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>🧱 Habits</h2>
+              <button class="btn ghost small" data-goto="habits">Manage</button>
+            </div>
+            <ul class="habit-list" id="today-habits"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>🧠 Quick Practice</h2>
+              <button class="btn ghost small" data-goto="skill">Open timer</button>
+            </div>
+            <div class="timer-mini">
+              <div class="timer-display" id="mini-timer">25:00</div>
+              <div class="timer-actions">
+                <button class="btn primary" id="mini-start">Start 25m</button>
+                <button class="btn ghost" id="mini-reset">Reset</button>
+              </div>
+              <div class="muted" id="mini-skill-name">No skill set — go to Skill tab</div>
+            </div>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head">
+              <h2>🗓️ Your Year (No Zero Days)</h2>
+              <span class="muted" id="heatmap-label">365-day activity</span>
+            </div>
+            <div class="heatmap" id="heatmap"></div>
+            <div class="heatmap-legend">
+              <span>Less</span>
+              <span class="lvl lvl-0"></span>
+              <span class="lvl lvl-1"></span>
+              <span class="lvl lvl-2"></span>
+              <span class="lvl lvl-3"></span>
+              <span class="lvl lvl-4"></span>
+              <span>More</span>
+            </div>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head">
+              <h2>💬 Daily Fuel</h2>
+            </div>
+            <blockquote class="quote" id="quote">Discipline is choosing between what you want now and what you want most.</blockquote>
+          </div>
+        </div>
+      </section>
+
+      <!-- DREAM TAB -->
+      <section class="tab" id="tab-dream">
+        <div class="grid">
+          <div class="card wide highlight">
+            <div class="card-head"><h2>🌟 Your Dream</h2></div>
+            <p class="muted">Write it in one sentence. If you can't, you're not clear yet.</p>
+            <textarea id="dream-text" rows="2" placeholder="e.g. Become a self-employed software engineer earning $10k/month by Dec 2027."></textarea>
+
+            <h3>Your Why</h3>
+            <p class="muted">The deeper reason. Read this every morning.</p>
+            <textarea id="dream-why" rows="4" placeholder="e.g. Freedom. Build on my terms. Support my family. Never feel trapped in a job again."></textarea>
+
+            <button class="btn primary" id="dream-save">Save Dream</button>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>🧭 Milestones</h2></div>
+            <p class="muted">Break it down. Big dream → small, real steps.</p>
+            <div class="milestones">
+              <label>1 Year<textarea id="ms-year" rows="2" placeholder="Where you'll be in 12 months"></textarea></label>
+              <label>3 Months<textarea id="ms-quarter" rows="2" placeholder="Concrete goal for this quarter"></textarea></label>
+              <label>This Month<textarea id="ms-month" rows="2" placeholder="What ships this month"></textarea></label>
+              <label>This Week<textarea id="ms-week" rows="2" placeholder="The weekly commitment"></textarea></label>
+            </div>
+            <button class="btn primary" id="ms-save">Save Milestones</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- HABITS TAB -->
+      <section class="tab" id="tab-habits">
+        <div class="grid">
+          <div class="card wide">
+            <div class="card-head">
+              <h2>🧱 Daily Habits</h2>
+              <button class="btn primary" id="habit-add-btn">+ Add Habit</button>
+            </div>
+            <p class="muted">Identity is built by what you do every day. Start small. Never miss twice.</p>
+            <ul class="habit-list big" id="habits-full"></ul>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>📈 Habit History (last 30 days)</h2></div>
+            <div id="habit-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SKILL TAB -->
+      <section class="tab" id="tab-skill">
+        <div class="grid">
+          <div class="card wide highlight">
+            <div class="card-head"><h2>🧠 The ONE Skill</h2></div>
+            <p class="muted">Pick ONE skill your dream depends on. Only one. Master it.</p>
+            <div class="skill-form">
+              <label>Skill name<input type="text" id="skill-name" placeholder="e.g. Full-stack web development" /></label>
+              <label>Resource (book / course / channel)<input type="text" id="skill-resource" placeholder="e.g. The Odin Project" /></label>
+              <button class="btn primary" id="skill-save">Save Skill</button>
+            </div>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>⏱️ Deep Work Timer</h2></div>
+            <div class="timer-big">
+              <div class="timer-display big" id="big-timer">25:00</div>
+              <div class="timer-presets">
+                <button class="btn ghost" data-min="15">15m</button>
+                <button class="btn ghost" data-min="25">25m</button>
+                <button class="btn ghost" data-min="45">45m</button>
+                <button class="btn ghost" data-min="60">60m</button>
+                <button class="btn ghost" data-min="90">90m</button>
+              </div>
+              <div class="timer-actions">
+                <button class="btn primary" id="big-start">Start</button>
+                <button class="btn" id="big-pause">Pause</button>
+                <button class="btn ghost" id="big-reset">Reset</button>
+              </div>
+              <div class="skill-totals">
+                <div><strong id="skill-today">0</strong><small>min today</small></div>
+                <div><strong id="skill-week">0</strong><small>min this week</small></div>
+                <div><strong id="skill-total">0</strong><small>min total</small></div>
+                <div><strong id="skill-sessions">0</strong><small>sessions</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- JOURNAL TAB -->
+      <section class="tab" id="tab-journal">
+        <div class="grid">
+          <div class="card">
+            <div class="card-head"><h2>☀️ Morning Journal</h2></div>
+            <p class="muted">Prime your day in 2 minutes.</p>
+            <label>What's the ONE thing today?<textarea id="jr-one" rows="2"></textarea></label>
+            <label>How do I want to feel today?<textarea id="jr-feel" rows="2"></textarea></label>
+            <label>What could get in my way?<textarea id="jr-block" rows="2"></textarea></label>
+            <button class="btn primary" id="jr-morning-save">Save Morning</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>🌙 Evening Journal</h2></div>
+            <p class="muted">Close the day clean.</p>
+            <label>Did I do the ONE thing?
+              <select id="jr-done"><option value="">—</option><option value="yes">Yes</option><option value="partial">Partial</option><option value="no">No</option></select>
+            </label>
+            <label>What I learned today<textarea id="jr-learn" rows="2"></textarea></label>
+            <label>Tomorrow's ONE thing<textarea id="jr-tomorrow" rows="2"></textarea></label>
+            <label>Mood (1-10) <input type="range" id="jr-mood" min="1" max="10" value="7" /><span id="jr-mood-val">7</span></label>
+            <button class="btn primary" id="jr-evening-save">Save Evening</button>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>📚 Past Entries</h2></div>
+            <div class="journal-list" id="journal-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DETOX TAB -->
+      <section class="tab" id="tab-detox">
+        <div class="grid">
+          <div class="card wide highlight">
+            <div class="card-head"><h2>🧘 Dopamine Detox</h2></div>
+            <p class="muted">Short videos, infinite scroll, and notifications are hijacking your focus. Reset your brain.</p>
+            <div class="detox-status">
+              <div class="big-num" id="detox-days">0</div>
+              <div class="muted">clean days</div>
+            </div>
+            <div class="detox-actions">
+              <button class="btn primary" id="detox-start">Start / Restart Detox</button>
+              <button class="btn danger" id="detox-break">I slipped — reset</button>
+            </div>
+            <h3>Apps / triggers I'm avoiding</h3>
+            <div class="chips-input">
+              <input type="text" id="detox-app-input" placeholder="Add an app/trigger e.g. TikTok, Reels, YouTube Shorts" />
+              <button class="btn" id="detox-app-add">Add</button>
+            </div>
+            <ul class="chips-list" id="detox-apps"></ul>
+            <div class="detox-rules">
+              <h3>Detox Rules</h3>
+              <ul>
+                <li>Phone out of the bedroom at night.</li>
+                <li>No phone first 30 min after waking.</li>
+                <li>Grayscale mode on your phone.</li>
+                <li>Delete (don't just hide) the worst apps for 30 days.</li>
+                <li>Boredom is allowed. Sit with it.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- REVIEW TAB -->
+      <section class="tab" id="tab-review">
+        <div class="grid">
+          <div class="card wide highlight">
+            <div class="card-head"><h2>📅 Weekly Review</h2><span class="chip" id="review-week"></span></div>
+            <p class="muted">Every Sunday. 20 minutes. Non-negotiable.</p>
+            <label>1. What did I ship this week?<textarea id="rv-shipped" rows="3"></textarea></label>
+            <label>2. What did I avoid, and why?<textarea id="rv-avoided" rows="3"></textarea></label>
+            <label>3. What's the ONE thing for next week?<textarea id="rv-next" rows="2"></textarea></label>
+            <label>4. What will I REMOVE to free up energy?<textarea id="rv-remove" rows="2"></textarea></label>
+            <label>Week rating (1-10) <input type="range" id="rv-rating" min="1" max="10" value="7" /><span id="rv-rating-val">7</span></label>
+            <button class="btn primary" id="rv-save">Save Weekly Review</button>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>📜 Past Reviews</h2></div>
+            <div id="reviews-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATS TAB -->
+      <section class="tab" id="tab-stats">
+        <div class="grid">
+          <div class="card">
+            <div class="card-head"><h2>📊 Overview</h2></div>
+            <div class="stat-list">
+              <div class="stat"><strong id="stat-active-days">0</strong><small>Active days</small></div>
+              <div class="stat"><strong id="stat-streak">0</strong><small>Current streak</small></div>
+              <div class="stat"><strong id="stat-longest">0</strong><small>Longest streak</small></div>
+              <div class="stat"><strong id="stat-one-done">0</strong><small>ONE-things done</small></div>
+              <div class="stat"><strong id="stat-skill-total">0</strong><small>Min practiced</small></div>
+              <div class="stat"><strong id="stat-habits">0</strong><small>Habit check-ins</small></div>
+              <div class="stat"><strong id="stat-reviews">0</strong><small>Weekly reviews</small></div>
+              <div class="stat"><strong id="stat-journals">0</strong><small>Journal entries</small></div>
+            </div>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>🧠 Skill Practice (last 14 days)</h2></div>
+            <canvas id="skill-chart" height="160"></canvas>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head"><h2>😊 Mood trend (last 30 entries)</h2></div>
+            <canvas id="mood-chart" height="160"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS TAB -->
+      <section class="tab" id="tab-settings">
+        <div class="grid">
+          <div class="card wide">
+            <div class="card-head"><h2>⚙️ Settings</h2></div>
+
+            <div class="setting-row">
+              <div><strong>Theme</strong><div class="muted">Dark is easier on the eyes.</div></div>
+              <select id="set-theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+            </div>
+
+            <div class="setting-row">
+              <div><strong>Daily reminder</strong><div class="muted">Browser notification when you open the app.</div></div>
+              <button class="btn" id="set-notif">Enable notifications</button>
+            </div>
+
+            <div class="setting-row">
+              <div><strong>Export data</strong><div class="muted">Back up everything to a JSON file.</div></div>
+              <button class="btn" id="set-export">Download backup</button>
+            </div>
+
+            <div class="setting-row">
+              <div><strong>Import data</strong><div class="muted">Restore from a previous backup.</div></div>
+              <label class="btn">Choose file<input type="file" id="set-import" accept=".json" hidden /></label>
+            </div>
+
+            <div class="setting-row danger-row">
+              <div><strong>Wipe all data</strong><div class="muted">This can't be undone.</div></div>
+              <button class="btn danger" id="set-wipe">Wipe</button>
+            </div>
+
+            <div class="setting-row">
+              <div><strong>Keyboard shortcuts</strong><div class="muted">Navigate fast.</div></div>
+              <div class="kbd-list">
+                <span><kbd>G</kbd> then <kbd>T</kbd> → Today</span>
+                <span><kbd>G</kbd> then <kbd>D</kbd> → Dream</span>
+                <span><kbd>G</kbd> then <kbd>H</kbd> → Habits</span>
+                <span><kbd>G</kbd> then <kbd>S</kbd> → Skill</span>
+                <span><kbd>Space</kbd> → Start/pause timer</span>
+              </div>
+            </div>
+
+            <p class="muted tiny">Your data lives only in this browser. Export backups often. Built with ❤ for people chasing dreams.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Habit modal -->
+    <dialog id="habit-dialog" class="dialog">
+      <form method="dialog" id="habit-form">
+        <h3>New Habit</h3>
+        <label>Icon <input type="text" id="habit-icon" maxlength="2" value="✅" /></label>
+        <label>Name <input type="text" id="habit-name" placeholder="e.g. 10 min walk" required /></label>
+        <label>Target (per day) <input type="number" id="habit-target" min="1" value="1" /></label>
+        <div class="dialog-actions">
+          <button type="button" class="btn ghost" id="habit-cancel">Cancel</button>
+          <button type="submit" class="btn primary">Add</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
