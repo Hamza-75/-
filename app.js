@@ -57,7 +57,12 @@ function load() {
   }
 }
 function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('Failed to save state', e);
+    toast('⚠️ Save failed (storage full?)');
+  }
 }
 function getDay(dateKey = todayKey()) {
   if (!state.days[dateKey]) {
@@ -108,6 +113,7 @@ function go(tab) {
   if (tab === 'habits') renderHabitsFull();
   if (tab === 'journal') renderJournalList();
   if (tab === 'review') renderReviews();
+  if (tab === 'detox') renderDetox();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 navBtns.forEach(btn => btn.addEventListener('click', () => go(btn.dataset.tab)));
@@ -156,25 +162,17 @@ function isActiveDay(day) {
   return false;
 }
 function computeStreak() {
+  // If today is incomplete, the streak still counts from yesterday backwards.
   let streak = 0;
   for (let i = 0; i < 500; i++) {
     const k = dateKeyAt(i);
     if (isActiveDay(state.days[k])) streak++;
-    else if (i === 0) continue; // allow today to be incomplete without breaking
-    else break;
-  }
-  // Re-run strictly if i=0 was incomplete: remove the lenient check
-  // Actually: if today is incomplete, streak starts from yesterday
-  let strict = 0;
-  for (let i = 0; i < 500; i++) {
-    const k = dateKeyAt(i);
-    if (isActiveDay(state.days[k])) strict++;
     else {
-      if (i === 0) continue;
+      if (i === 0) continue; // allow today to be incomplete without breaking
       break;
     }
   }
-  return strict;
+  return streak;
 }
 function computeLongestStreak() {
   const keys = Object.keys(state.days).sort();
@@ -414,11 +412,13 @@ function renderQuote() {
 function renderHeatmap() {
   const hm = document.getElementById('heatmap');
   hm.innerHTML = '';
-  // Render last 371 days so grid aligns
+  // Render last 364 days + today = 365 cells, padded so today lands on its weekday
   const DAYS = 364;
+  const today = new Date();
   const start = new Date();
-  start.setDate(start.getDate() - DAYS);
-  // Pad to start on Sunday
+  start.setDate(today.getDate() - DAYS);
+  // Pad start of grid so that today (last cell) sits on its current day-of-week row.
+  // CSS grid is row-major across columns; we want the very first column to begin on Sunday.
   const pad = start.getDay();
   for (let i = 0; i < pad; i++) {
     const cell = document.createElement('div');
@@ -435,6 +435,14 @@ function renderHeatmap() {
     const cell = document.createElement('div');
     cell.className = `hm-cell ${level ? 'lvl-' + level : ''}`;
     cell.title = `${key} — ${describeDay(day)}`;
+    hm.appendChild(cell);
+  }
+  // Trailing pad so the grid ends on Saturday (visual completeness)
+  const trailingPad = 6 - today.getDay();
+  for (let i = 0; i < trailingPad; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'hm-cell';
+    cell.style.visibility = 'hidden';
     hm.appendChild(cell);
   }
 }
@@ -468,7 +476,8 @@ const timer = {
   remaining: 25 * 60,
   running: false,
   interval: null,
-  startedAt: null
+  startedAt: null,
+  loggedMin: 0   // minutes already logged in this session via pause(s)
 };
 
 function formatTime(sec) {
@@ -486,6 +495,7 @@ function renderTimer() {
 function setDuration(minutes) {
   timer.durationSec = minutes * 60;
   timer.remaining = timer.durationSec;
+  timer.loggedMin = 0;
   renderTimer();
 }
 function startTimer() {
@@ -499,11 +509,12 @@ function pauseTimer() {
   if (!timer.running) return;
   timer.running = false;
   clearInterval(timer.interval);
-  // Log partial minutes if stopped early
+  // Log partial minutes since the last start/resume
   if (timer.startedAt) {
     const elapsedMin = Math.floor((nowMs() - timer.startedAt) / 60000);
     if (elapsedMin >= 1) {
       addSkillMinutes(elapsedMin, false);
+      timer.loggedMin += elapsedMin;
     }
   }
   timer.startedAt = null;
@@ -514,6 +525,7 @@ function resetTimer() {
   timer.running = false;
   timer.remaining = timer.durationSec;
   timer.startedAt = null;
+  timer.loggedMin = 0;
   renderTimer();
 }
 function tick() {
@@ -521,13 +533,24 @@ function tick() {
   if (timer.remaining <= 0) {
     clearInterval(timer.interval);
     timer.running = false;
-    const mins = Math.floor(timer.durationSec / 60);
-    addSkillMinutes(mins, true);
+    const fullMins = Math.floor(timer.durationSec / 60);
+    // Subtract any minutes already logged via prior pauses to avoid double-count
+    const remainingToLog = Math.max(0, fullMins - timer.loggedMin);
+    if (remainingToLog > 0) addSkillMinutes(remainingToLog, true);
+    else {
+      // session still counts even if all minutes were already logged via pauses
+      const day = getDay();
+      day.skillSessions = (day.skillSessions || 0) + 1;
+      save();
+      renderSkillTotals();
+      renderToday();
+    }
     timer.remaining = timer.durationSec;
     timer.startedAt = null;
+    timer.loggedMin = 0;
     beep();
-    notify('Session complete', `${mins} min logged to ${state.skill.name || 'your skill'}`);
-    toast(`🎉 +${mins} min logged`);
+    notify('Session complete', `${fullMins} min logged to ${state.skill.name || 'your skill'}`);
+    toast(`🎉 +${fullMins} min logged`);
   }
   renderTimer();
 }
