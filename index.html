@@ -46,7 +46,25 @@
           <p class="subtitle" id="page-subtitle">One focused day. One step closer.</p>
         </div>
         <div class="topbar-actions">
-          <button class="icon-btn" id="theme-toggle" title="Toggle theme">🌙</button>
+          <button class="icon-btn theme-morph" id="theme-toggle" title="Toggle theme" aria-label="Toggle theme">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <mask id="moon-mask">
+                <rect x="0" y="0" width="24" height="24" fill="white" />
+                <circle class="moon-cutout" cx="17" cy="9" r="6" fill="black" />
+              </mask>
+              <circle class="sun" cx="12" cy="12" r="5" fill="currentColor" mask="url(#moon-mask)" />
+              <g class="rays" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="12" y1="1"     x2="12" y2="3" />
+                <line x1="12" y1="21"    x2="12" y2="23" />
+                <line x1="4.22"  y1="4.22"  x2="5.64"  y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1"  y1="12" x2="3"  y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22"  y1="19.78" x2="5.64"  y2="18.36" />
+                <line x1="18.36" y1="5.64"  x2="19.78" y2="4.22" />
+              </g>
+            </svg>
+          </button>
           <button class="icon-btn" id="install-btn" title="Install app" hidden>⬇️</button>
         </div>
       </header>
@@ -401,6 +419,17 @@
 
     <!-- Toast -->
     <div id="toast" class="toast" aria-live="polite"></div>
+
+    <!-- Streak milestone celebration overlay -->
+    <div id="milestone-overlay" class="milestone-overlay" hidden aria-live="polite" role="dialog">
+      <div class="milestone-card">
+        <div class="milestone-icon">🔥</div>
+        <div class="milestone-num" id="milestone-num">0</div>
+        <div class="milestone-label" id="milestone-label">DAY STREAK</div>
+        <div class="milestone-msg" id="milestone-msg">Keep showing up.</div>
+        <button class="btn primary" id="milestone-close">Onward</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>

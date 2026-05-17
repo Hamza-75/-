@@ -40,6 +40,7 @@ const defaultState = () => ({
   reviews: {},          // { 'YYYY-Www': {...} }
   detox: { startDate: null, apps: [] },
   settings: { theme: 'dark', quoteIndex: 0 },
+  celebratedMilestones: [],
   createdAt: nowMs()
 });
 
@@ -57,7 +58,12 @@ function load() {
   }
 }
 function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('Failed to save state', e);
+    toast('⚠️ Save failed (storage full?)');
+  }
 }
 function getDay(dateKey = todayKey()) {
   if (!state.days[dateKey]) {
@@ -108,6 +114,7 @@ function go(tab) {
   if (tab === 'habits') renderHabitsFull();
   if (tab === 'journal') renderJournalList();
   if (tab === 'review') renderReviews();
+  if (tab === 'detox') renderDetox();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 navBtns.forEach(btn => btn.addEventListener('click', () => go(btn.dataset.tab)));
@@ -116,7 +123,6 @@ document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click'
 /* ---------- Theme ---------- */
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
-  document.getElementById('theme-toggle').textContent = t === 'dark' ? '🌙' : '☀️';
   const setTheme = document.getElementById('set-theme');
   if (setTheme) setTheme.value = t;
   state.settings.theme = t;
@@ -156,25 +162,17 @@ function isActiveDay(day) {
   return false;
 }
 function computeStreak() {
+  // If today is incomplete, the streak still counts from yesterday backwards.
   let streak = 0;
   for (let i = 0; i < 500; i++) {
     const k = dateKeyAt(i);
     if (isActiveDay(state.days[k])) streak++;
-    else if (i === 0) continue; // allow today to be incomplete without breaking
-    else break;
-  }
-  // Re-run strictly if i=0 was incomplete: remove the lenient check
-  // Actually: if today is incomplete, streak starts from yesterday
-  let strict = 0;
-  for (let i = 0; i < 500; i++) {
-    const k = dateKeyAt(i);
-    if (isActiveDay(state.days[k])) strict++;
     else {
-      if (i === 0) continue;
+      if (i === 0) continue; // allow today to be incomplete without breaking
       break;
     }
   }
-  return strict;
+  return streak;
 }
 function computeLongestStreak() {
   const keys = Object.keys(state.days).sort();
@@ -207,13 +205,23 @@ function renderToday() {
   document.getElementById('onething-input').value = today.oneThing || '';
   document.getElementById('onething-done').checked = !!today.oneDone;
 
-  // Streak
+  // Streak (animated)
   const streak = computeStreak();
-  document.getElementById('streak-count').textContent = streak;
-  document.getElementById('sidebar-streak').textContent = streak;
-  document.getElementById('streak-longest').textContent = computeLongestStreak();
-  document.getElementById('streak-total').textContent = activeDaysCount();
+  const streakEl = document.getElementById('streak-count');
+  const sidebarStreakEl = document.getElementById('sidebar-streak');
+  const prevStreak = parseInt(streakEl.textContent, 10) || 0;
+  animateCount(streakEl, streak);
+  animateCount(sidebarStreakEl, streak);
+  if (streak !== prevStreak) {
+    popEl(streakEl);
+    popEl(sidebarStreakEl);
+  }
+  animateCount(document.getElementById('streak-longest'), computeLongestStreak());
+  animateCount(document.getElementById('streak-total'), activeDaysCount());
   document.getElementById('streak-rate').textContent = last30Rate() + '%';
+
+  // Streak milestone celebration (7 / 30 / 100 / 365)
+  checkStreakMilestone(streak);
 
   renderTodayHabits();
   renderQuote();
@@ -233,6 +241,7 @@ document.getElementById('onething-done').addEventListener('change', e => {
   getDay().oneDone = e.target.checked;
   save();
   toast(e.target.checked ? '🔥 Keep the streak' : 'Unchecked');
+  if (e.target.checked) confettiBurst(50);
   renderToday();
 });
 
@@ -414,11 +423,13 @@ function renderQuote() {
 function renderHeatmap() {
   const hm = document.getElementById('heatmap');
   hm.innerHTML = '';
-  // Render last 371 days so grid aligns
+  // Render last 364 days + today = 365 cells, padded so today lands on its weekday
   const DAYS = 364;
+  const today = new Date();
   const start = new Date();
-  start.setDate(start.getDate() - DAYS);
-  // Pad to start on Sunday
+  start.setDate(today.getDate() - DAYS);
+  // Pad start of grid so that today (last cell) sits on its current day-of-week row.
+  // CSS grid is row-major across columns; we want the very first column to begin on Sunday.
   const pad = start.getDay();
   for (let i = 0; i < pad; i++) {
     const cell = document.createElement('div');
@@ -435,6 +446,15 @@ function renderHeatmap() {
     const cell = document.createElement('div');
     cell.className = `hm-cell ${level ? 'lvl-' + level : ''}`;
     cell.title = `${key} — ${describeDay(day)}`;
+    cell.style.setProperty('--i', i);
+    hm.appendChild(cell);
+  }
+  // Trailing pad so the grid ends on Saturday (visual completeness)
+  const trailingPad = 6 - today.getDay();
+  for (let i = 0; i < trailingPad; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'hm-cell';
+    cell.style.visibility = 'hidden';
     hm.appendChild(cell);
   }
 }
@@ -468,7 +488,8 @@ const timer = {
   remaining: 25 * 60,
   running: false,
   interval: null,
-  startedAt: null
+  startedAt: null,
+  loggedMin: 0   // minutes already logged in this session via pause(s)
 };
 
 function formatTime(sec) {
@@ -479,13 +500,23 @@ function formatTime(sec) {
 }
 function renderTimer() {
   const t = formatTime(timer.remaining);
-  document.getElementById('big-timer').textContent = t;
-  document.getElementById('mini-timer').textContent = t;
-  document.title = (timer.running ? '▶ ' + t + ' — ' : '') + 'Dream Tracker';
+  const big = document.getElementById('big-timer');
+  const mini = document.getElementById('mini-timer');
+  big.textContent = t;
+  mini.textContent = t;
+  // Running aura + urgency in last 30s
+  const running = timer.running;
+  const urgent = running && timer.remaining > 0 && timer.remaining <= 30;
+  big.classList.toggle('running', running && !urgent);
+  big.classList.toggle('urgent', urgent);
+  mini.classList.toggle('running', running && !urgent);
+  mini.classList.toggle('urgent', urgent);
+  document.title = (running ? '▶ ' + t + ' — ' : '') + 'Dream Tracker';
 }
 function setDuration(minutes) {
   timer.durationSec = minutes * 60;
   timer.remaining = timer.durationSec;
+  timer.loggedMin = 0;
   renderTimer();
 }
 function startTimer() {
@@ -499,11 +530,12 @@ function pauseTimer() {
   if (!timer.running) return;
   timer.running = false;
   clearInterval(timer.interval);
-  // Log partial minutes if stopped early
+  // Log partial minutes since the last start/resume
   if (timer.startedAt) {
     const elapsedMin = Math.floor((nowMs() - timer.startedAt) / 60000);
     if (elapsedMin >= 1) {
       addSkillMinutes(elapsedMin, false);
+      timer.loggedMin += elapsedMin;
     }
   }
   timer.startedAt = null;
@@ -514,20 +546,37 @@ function resetTimer() {
   timer.running = false;
   timer.remaining = timer.durationSec;
   timer.startedAt = null;
+  timer.loggedMin = 0;
   renderTimer();
 }
 function tick() {
   timer.remaining -= 1;
+  // Subtle "blip" sound during the last 5 seconds (5..1)
+  if (timer.remaining > 0 && timer.remaining <= 5) {
+    blip(880, 0.06, 0.08);
+  }
   if (timer.remaining <= 0) {
     clearInterval(timer.interval);
     timer.running = false;
-    const mins = Math.floor(timer.durationSec / 60);
-    addSkillMinutes(mins, true);
+    const fullMins = Math.floor(timer.durationSec / 60);
+    // Subtract any minutes already logged via prior pauses to avoid double-count
+    const remainingToLog = Math.max(0, fullMins - timer.loggedMin);
+    if (remainingToLog > 0) addSkillMinutes(remainingToLog, true);
+    else {
+      // session still counts even if all minutes were already logged via pauses
+      const day = getDay();
+      day.skillSessions = (day.skillSessions || 0) + 1;
+      save();
+      renderSkillTotals();
+      renderToday();
+    }
     timer.remaining = timer.durationSec;
     timer.startedAt = null;
+    timer.loggedMin = 0;
     beep();
-    notify('Session complete', `${mins} min logged to ${state.skill.name || 'your skill'}`);
-    toast(`🎉 +${mins} min logged`);
+    confettiBurst(80);
+    notify('Session complete', `${fullMins} min logged to ${state.skill.name || 'your skill'}`);
+    toast(`🎉 +${fullMins} min logged`);
   }
   renderTimer();
 }
@@ -567,19 +616,40 @@ function renderSkillTotals() {
   document.getElementById('skill-total').textContent = total;
   document.getElementById('skill-sessions').textContent = sessions;
 }
-function beep() {
+/* ---------- Audio ----------
+   A shared AudioContext + gentle "blip" used both for the per-second tick
+   in the last 5 seconds and the longer celebratory beep on completion. */
+let _audioCtx = null;
+function audioCtx() {
+  if (!_audioCtx) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) _audioCtx = new Ctx();
+    } catch (_) { /* ignore */ }
+  }
+  return _audioCtx;
+}
+function blip(freq = 880, peakGain = 0.08, durationSec = 0.12) {
+  const ctx = audioCtx();
+  if (!ctx) return;
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.connect(g); g.connect(ctx.destination);
-    o.type = 'sine'; o.frequency.value = 880;
-    g.gain.setValueAtTime(0.0001, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
-    o.start();
-    o.stop(ctx.currentTime + 0.7);
-  } catch (_) {}
+    o.type = 'sine';
+    o.frequency.value = freq;
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peakGain, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + durationSec);
+    o.start(t);
+    o.stop(t + durationSec + 0.02);
+  } catch (_) { /* ignore */ }
+}
+function beep() {
+  // longer, brighter celebratory tone for completion
+  blip(880, 0.3, 0.6);
 }
 function notify(title, body) {
   if (typeof Notification === 'undefined') return;
@@ -890,6 +960,108 @@ function escapeHtml(s) {
   if (s == null) return '';
   return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
+
+/* ---------- Motion helpers ---------- */
+const prefersReducedMotion = () =>
+  window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function popEl(el) {
+  if (!el || prefersReducedMotion()) return;
+  el.classList.remove('pop');
+  // force reflow so the animation restarts
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+function animateCount(el, to, duration = 600) {
+  if (!el) return;
+  if (prefersReducedMotion()) { el.textContent = String(to); return; }
+  const from = parseInt(el.textContent, 10) || 0;
+  if (from === to) return;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+    el.textContent = String(Math.round(from + (to - from) * eased));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function confettiBurst(count = 60) {
+  if (prefersReducedMotion()) return;
+  const colors = ['#ff6b35', '#ffa149', '#5cd6c0', '#22c55e', '#f59e0b'];
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[Math.floor(Math.random() * colors.length)];
+    p.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+    p.style.animationDelay = (Math.random() * 0.2) + 's';
+    p.style.transform = `rotate(${Math.random() * 360}deg)`;
+    p.style.opacity = '0.9';
+    frag.appendChild(p);
+    // cleanup
+    setTimeout(() => p.remove(), 3500);
+  }
+  document.body.appendChild(frag);
+}
+
+/* ---------- Streak milestone celebration ---------- */
+const MILESTONES = [
+  { days: 7,   label: 'ONE WEEK',     msg: 'Seven days. The pattern is forming.' },
+  { days: 30,  label: 'ONE MONTH',    msg: 'A full month. This is who you are now.' },
+  { days: 100, label: '100 DAYS',     msg: 'Triple digits. Most people never get here.' },
+  { days: 365, label: 'ONE YEAR',     msg: 'A whole year of showing up. Legend.' }
+];
+
+function checkStreakMilestone(streak) {
+  if (!Array.isArray(state.celebratedMilestones)) state.celebratedMilestones = [];
+  const hit = MILESTONES.find(m => m.days === streak);
+  if (!hit) return;
+  if (state.celebratedMilestones.includes(hit.days)) return;
+  state.celebratedMilestones.push(hit.days);
+  save();
+  // Defer slightly so the streak count animation lands first
+  setTimeout(() => showMilestone(hit), 300);
+}
+
+function showMilestone(m) {
+  const overlay = document.getElementById('milestone-overlay');
+  if (!overlay) return;
+  document.getElementById('milestone-num').textContent = m.days;
+  document.getElementById('milestone-label').textContent = m.label;
+  document.getElementById('milestone-msg').textContent = m.msg;
+  overlay.hidden = false;
+  // force reflow then add active for transition
+  void overlay.offsetWidth;
+  overlay.classList.add('active');
+  // Big confetti + ascending chord
+  if (!prefersReducedMotion()) confettiBurst(160);
+  // Triumphant chord: C, E, G stacked
+  blip(523.25, 0.18, 0.9);
+  setTimeout(() => blip(659.25, 0.16, 0.9), 90);
+  setTimeout(() => blip(783.99, 0.14, 1.0), 180);
+}
+
+function hideMilestone() {
+  const overlay = document.getElementById('milestone-overlay');
+  if (!overlay) return;
+  overlay.classList.remove('active');
+  setTimeout(() => { overlay.hidden = true; }, 350);
+}
+
+document.getElementById('milestone-close').addEventListener('click', hideMilestone);
+document.getElementById('milestone-overlay').addEventListener('click', e => {
+  if (e.target.id === 'milestone-overlay') hideMilestone();
+});
+document.addEventListener('keydown', e => {
+  const overlay = document.getElementById('milestone-overlay');
+  if (overlay && !overlay.hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) {
+    hideMilestone();
+  }
+});
 
 /* ---------- Full render ---------- */
 function renderAll() {
