@@ -1,5 +1,5 @@
 /* Dream Tracker — offline service worker */
-const CACHE = 'dt-cache-v2';
+const CACHE = 'dt-cache-v3';
 const ASSETS = [
   './',
   './index.html',

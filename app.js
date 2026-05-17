@@ -205,12 +205,19 @@ function renderToday() {
   document.getElementById('onething-input').value = today.oneThing || '';
   document.getElementById('onething-done').checked = !!today.oneDone;
 
-  // Streak
+  // Streak (animated)
   const streak = computeStreak();
-  document.getElementById('streak-count').textContent = streak;
-  document.getElementById('sidebar-streak').textContent = streak;
-  document.getElementById('streak-longest').textContent = computeLongestStreak();
-  document.getElementById('streak-total').textContent = activeDaysCount();
+  const streakEl = document.getElementById('streak-count');
+  const sidebarStreakEl = document.getElementById('sidebar-streak');
+  const prevStreak = parseInt(streakEl.textContent, 10) || 0;
+  animateCount(streakEl, streak);
+  animateCount(sidebarStreakEl, streak);
+  if (streak !== prevStreak) {
+    popEl(streakEl);
+    popEl(sidebarStreakEl);
+  }
+  animateCount(document.getElementById('streak-longest'), computeLongestStreak());
+  animateCount(document.getElementById('streak-total'), activeDaysCount());
   document.getElementById('streak-rate').textContent = last30Rate() + '%';
 
   renderTodayHabits();
@@ -231,6 +238,7 @@ document.getElementById('onething-done').addEventListener('change', e => {
   getDay().oneDone = e.target.checked;
   save();
   toast(e.target.checked ? '🔥 Keep the streak' : 'Unchecked');
+  if (e.target.checked) confettiBurst(50);
   renderToday();
 });
 
@@ -435,6 +443,7 @@ function renderHeatmap() {
     const cell = document.createElement('div');
     cell.className = `hm-cell ${level ? 'lvl-' + level : ''}`;
     cell.title = `${key} — ${describeDay(day)}`;
+    cell.style.setProperty('--i', i);
     hm.appendChild(cell);
   }
   // Trailing pad so the grid ends on Saturday (visual completeness)
@@ -488,9 +497,18 @@ function formatTime(sec) {
 }
 function renderTimer() {
   const t = formatTime(timer.remaining);
-  document.getElementById('big-timer').textContent = t;
-  document.getElementById('mini-timer').textContent = t;
-  document.title = (timer.running ? '▶ ' + t + ' — ' : '') + 'Dream Tracker';
+  const big = document.getElementById('big-timer');
+  const mini = document.getElementById('mini-timer');
+  big.textContent = t;
+  mini.textContent = t;
+  // Running aura + urgency in last 30s
+  const running = timer.running;
+  const urgent = running && timer.remaining > 0 && timer.remaining <= 30;
+  big.classList.toggle('running', running && !urgent);
+  big.classList.toggle('urgent', urgent);
+  mini.classList.toggle('running', running && !urgent);
+  mini.classList.toggle('urgent', urgent);
+  document.title = (running ? '▶ ' + t + ' — ' : '') + 'Dream Tracker';
 }
 function setDuration(minutes) {
   timer.durationSec = minutes * 60;
@@ -549,6 +567,7 @@ function tick() {
     timer.startedAt = null;
     timer.loggedMin = 0;
     beep();
+    confettiBurst(80);
     notify('Session complete', `${fullMins} min logged to ${state.skill.name || 'your skill'}`);
     toast(`🎉 +${fullMins} min logged`);
   }
@@ -912,6 +931,53 @@ document.addEventListener('keydown', e => {
 function escapeHtml(s) {
   if (s == null) return '';
   return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+/* ---------- Motion helpers ---------- */
+const prefersReducedMotion = () =>
+  window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function popEl(el) {
+  if (!el || prefersReducedMotion()) return;
+  el.classList.remove('pop');
+  // force reflow so the animation restarts
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+function animateCount(el, to, duration = 600) {
+  if (!el) return;
+  if (prefersReducedMotion()) { el.textContent = String(to); return; }
+  const from = parseInt(el.textContent, 10) || 0;
+  if (from === to) return;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+    el.textContent = String(Math.round(from + (to - from) * eased));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function confettiBurst(count = 60) {
+  if (prefersReducedMotion()) return;
+  const colors = ['#ff6b35', '#ffa149', '#5cd6c0', '#22c55e', '#f59e0b'];
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[Math.floor(Math.random() * colors.length)];
+    p.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+    p.style.animationDelay = (Math.random() * 0.2) + 's';
+    p.style.transform = `rotate(${Math.random() * 360}deg)`;
+    p.style.opacity = '0.9';
+    frag.appendChild(p);
+    // cleanup
+    setTimeout(() => p.remove(), 3500);
+  }
+  document.body.appendChild(frag);
 }
 
 /* ---------- Full render ---------- */
