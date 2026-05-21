@@ -1,0 +1,18 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# Web assets copied in at build time
+app/src/main/assets/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+
+# Misc
+*.log
+captures/
+.externalNativeBuild/
+.cxx/

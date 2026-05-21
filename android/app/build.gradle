@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.hamza.dreamtracker'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.hamza.dreamtracker"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            // Keep defaults; assets are placed by CI (or by `copyWebAssets` below).
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+/*
+ * Local dev convenience: if you build locally (outside CI), run
+ *   gradle copyWebAssets
+ * before assembleDebug. CI copies the files directly so this task is
+ * not required on CI builds.
+ */
+tasks.register('copyWebAssets', Copy) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'sw.js'
+    }
+    into file("$projectDir/src/main/assets")
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
